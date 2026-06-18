@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>To-Do List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-grad-1: #6366f1;
+      --bg-grad-2: #8b5cf6;
+      --bg-grad-3: #ec4899;
+      --card-bg: rgba(255, 255, 255, 0.85);
+      --card-border: rgba(255, 255, 255, 0.6);
+      --text-strong: #1e1b4b;
+      --text: #334155;
+      --text-muted: #94a3b8;
+      --surface: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --line: #eef2f7;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-soft: #eef2ff;
+      --green: #10b981;
+      --green-soft: #ecfdf5;
+      --red: #f43f5e;
+      --red-soft: #fff1f3;
+      --shadow: 0 20px 60px -15px rgba(49, 46, 129, 0.35);
+    }
+
+    [data-theme="dark"] {
+      --card-bg: rgba(30, 27, 60, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text-strong: #f1f5f9;
+      --text: #cbd5e1;
+      --text-muted: #64748b;
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-hover: rgba(255, 255, 255, 0.08);
+      --line: rgba(255, 255, 255, 0.07);
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --green-soft: rgba(16, 185, 129, 0.15);
+      --red-soft: rgba(244, 63, 94, 0.15);
+      --shadow: 0 20px 60px -15px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Lucide icon sizing per context */
+    .svg-empty, [data-lucide] { display: inline-block; vertical-align: middle; }
+    .header h1 .emoji svg { width: 24px; height: 24px; color: #fff; }
+    .theme-toggle svg { width: 20px; height: 20px; }
+    .btn-add svg { width: 18px; height: 18px; }
+    .btn-clear svg { width: 15px; height: 15px; }
+    .btn-delete svg { width: 17px; height: 17px; }
+    .empty-icon svg { width: 52px; height: 52px; stroke-width: 1.5; }
+
+    body {
+      font-family: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 56px 16px 80px;
+      color: var(--text);
+      background: linear-gradient(135deg, var(--bg-grad-1), var(--bg-grad-2) 55%, var(--bg-grad-3));
+      background-attachment: fixed;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Floating ambient blobs */
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.5;
+      z-index: 0;
+      pointer-events: none;
+    }
+    body::before {
+      width: 420px; height: 420px;
+      background: #f0abfc;
+      top: -120px; left: -100px;
+      animation: float1 14s ease-in-out infinite;
+    }
+    body::after {
+      width: 380px; height: 380px;
+      background: #38bdf8;
+      bottom: -140px; right: -100px;
+      animation: float2 16s ease-in-out infinite;
+    }
+    @keyframes float1 { 50% { transform: translate(60px, 50px) scale(1.1); } }
+    @keyframes float2 { 50% { transform: translate(-50px, -40px) scale(1.08); } }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--card-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 560px;
+      padding: 40px 36px;
+      animation: cardIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(24px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    .header h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--text-strong);
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header h1 .emoji {
+      display: inline-grid;
+      place-items: center;
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--bg-grad-2));
+      box-shadow: 0 8px 20px -6px var(--accent);
+      font-size: 1.3rem;
+    }
+    .header p { font-size: 0.9rem; color: var(--text-muted); margin-top: 6px; }
+
+    .theme-toggle {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: grid;
+      place-items: center;
+      transition: transform 0.2s, background 0.2s;
+      flex-shrink: 0;
+    }
+    .theme-toggle:hover { background: var(--surface-hover); transform: rotate(-15deg) scale(1.05); }
+
+    /* ── Stats bar ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .stat:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .stat .num {
+      display: block;
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 2px;
+      background: linear-gradient(135deg, var(--accent), var(--bg-grad-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* ── Input row ── */
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 26px;
+    }
+    .input-row input {
+      flex: 1;
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-family: inherit;
+      font-size: 0.98rem;
+      color: var(--text-strong);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      background: var(--surface);
+    }
+    .input-row input:focus {
+      border-color: var(--accent);
+      background: var(--card-bg);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .input-row input::placeholder { color: var(--text-muted); }
+
+    .btn-add {
+      background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 0 22px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 10px 24px -10px var(--accent);
+      transition: transform 0.12s, box-shadow 0.2s, filter 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-add:hover { filter: brightness(1.08); box-shadow: 0 14px 30px -10px var(--accent); }
+    .btn-add:active { transform: scale(0.95); }
+
+    /* ── Filter tabs ── */
+    .filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 5px;
+      border-radius: 14px;
+    }
+    .filter-btn {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 0;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--text-muted);
+      transition: color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+    .filter-btn.active {
+      background: var(--card-bg);
+      color: var(--accent);
+      box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.4);
+    }
+    .filter-btn:hover:not(.active) { color: var(--text); }
+
+    /* ── List ── */
+    #todo-list { list-style: none; }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 14px;
+      border-radius: 14px;
+      transition: background 0.2s, transform 0.2s;
+      border-bottom: 1px solid var(--line);
+      animation: itemIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes itemIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .todo-item:last-child { border-bottom: none; }
+    .todo-item:hover { background: var(--surface-hover); }
+
+    /* Custom checkbox */
+    .todo-item input[type="checkbox"] { display: none; }
+    .check-label {
+      width: 24px; height: 24px;
+      border: 2px solid var(--text-muted);
+      border-radius: 8px;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+    .check-label:hover { transform: scale(1.12); border-color: var(--green); }
+    .check-label svg { opacity: 0; transform: scale(0.4); transition: opacity 0.2s, transform 0.2s; }
+    .todo-item input[type="checkbox"]:checked + .check-label {
+      background: linear-gradient(135deg, var(--green), #059669);
+      border-color: var(--green);
+    }
+    .todo-item input[type="checkbox"]:checked + .check-label svg { opacity: 1; transform: scale(1); }
+
+    .todo-text {
+      flex: 1;
+      font-size: 0.98rem;
+      color: var(--text-strong);
+      word-break: break-word;
+      transition: color 0.25s;
+    }
+    .todo-item.done .todo-text {
+      color: var(--text-muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+
+    .btn-delete {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 32px; height: 32px;
+      border-radius: 9px;
+      font-size: 1rem;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      opacity: 0.5;
+      transition: background 0.2s, color 0.2s, opacity 0.2s, transform 0.15s;
+      flex-shrink: 0;
+    }
+    .todo-item:hover .btn-delete { opacity: 1; }
+    .btn-delete:hover { background: var(--red-soft); color: var(--red); transform: scale(1.1); }
+
+    /* ── Empty state ── */
+    .empty {
+      list-style: none;
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--text-muted);
+      animation: itemIn 0.4s ease;
+    }
+    .empty-icon { font-size: 3rem; margin-bottom: 10px; }
+    .empty p { font-size: 0.92rem; white-space: pre-line; line-height: 1.6; }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      margin: 4px 0 18px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+    }
+    .progress-track {
+      height: 8px;
+      background: var(--surface-hover);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--green), #34d399);
+      transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ── Clear completed ── */
+    .footer-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+    .btn-clear {
+      border: 1px solid transparent;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 7px 14px;
+      border-radius: 10px;
+      transition: color 0.2s, background 0.2s, border-color 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-clear:hover:not(:disabled) { color: var(--red); background: var(--red-soft); }
+    .btn-clear:disabled { opacity: 0.35; cursor: default; }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      body { padding: 32px 12px 60px; }
+      .card { padding: 28px 22px; border-radius: 24px; }
+      .header h1 { font-size: 1.5rem; }
+      .header h1 .emoji { width: 38px; height: 38px; }
+      .stat .num { font-size: 1.3rem; }
+      .btn-add { padding: 0 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div>
+      <h1><span class="emoji"><i data-lucide="list-checks"></i></span> รายการสิ่งที่ต้องทำ</h1>
+      <p>จัดการงานของคุณให้เป็นระเบียบ</p>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" title="สลับธีม"><i data-lucide="moon"></i></button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="num" id="stat-total">0</span>รายการทั้งหมด</div>
+    <div class="stat"><span class="num" id="stat-done">0</span>เสร็จแล้ว</div>
+    <div class="stat"><span class="num" id="stat-left">0</span>ยังค้างอยู่</div>
+  </div>
+
+  <div class="input-row">
+    <input
+      type="text"
+      id="todo-input"
+      placeholder="พิมพ์รายการที่ต้องทำ..."
+      autocomplete="off"
+    />
+    <button class="btn-add" id="btn-add"><i data-lucide="plus"></i> เพิ่ม</button>
+  </div>
+
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label">
+      <span>ความคืบหน้า</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">ทั้งหมด</button>
+    <button class="filter-btn" data-filter="active">ยังค้างอยู่</button>
+    <button class="filter-btn" data-filter="done">เสร็จแล้ว</button>
+  </div>
+
+  <ul id="todo-list"></ul>
+
+  <div class="footer-row">
+    <button class="btn-clear" id="btn-clear"><i data-lucide="trash-2"></i> ลบรายการที่เสร็จแล้ว</button>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────
+  let todos = JSON.parse(localStorage.getItem('todos') || '[]');
+  let currentFilter = 'all';
+
+  // ── Helpers ────────────────────────────────────────────────────────
+  function save() {
+    localStorage.setItem('todos', JSON.stringify(todos));
+  }
+
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────
+  function render() {
+    const list = document.getElementById('todo-list');
+    const total = todos.length;
+    const done  = todos.filter(t => t.done).length;
+
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-done').textContent  = done;
+    document.getElementById('stat-left').textContent  = total - done;
+
+    // Progress bar
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const wrap = document.getElementById('progress-wrap');
+    wrap.classList.toggle('show', total > 0);
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('progress-pct').textContent = pct + '%';
+
+    document.getElementById('btn-clear').disabled = done === 0;
+
+    const visible = todos.filter(t => {
+      if (currentFilter === 'done')   return t.done;
+      if (currentFilter === 'active') return !t.done;
+      return true;
+    });
+
+    if (visible.length === 0) {
+      const msg =
+        currentFilter === 'done'   ? 'ยังไม่มีรายการที่เสร็จแล้ว' :
+        currentFilter === 'active' ? 'ไม่มีรายการที่ค้างอยู่\nทำครบหมดแล้ว!' :
+        'ยังไม่มีรายการ\nกดเพิ่มรายการแรกของคุณได้เลย!';
+      const icon = currentFilter === 'active' ? 'party-popper' : currentFilter === 'done' ? 'clipboard-list' : 'sparkles';
+      list.innerHTML = `<li class="empty"><div class="empty-icon"><i data-lucide="${icon}"></i></div><p>${msg}</p></li>`;
+      lucide.createIcons();
+      return;
+    }
+
+    list.innerHTML = visible.map(t => `
+      <li class="todo-item${t.done ? ' done' : ''}" data-id="${t.id}">
+        <input type="checkbox" id="chk-${t.id}" ${t.done ? 'checked' : ''} />
+        <label class="check-label" for="chk-${t.id}">
+          <svg width="13" height="11" viewBox="0 0 12 10" fill="none">
+            <path d="M1 5l3.5 3.5L11 1" stroke="#fff" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </label>
+        <span class="todo-text">${escapeHtml(t.text)}</span>
+        <button class="btn-delete" data-id="${t.id}" title="ลบ"><i data-lucide="x"></i></button>
+      </li>
+    `).join('');
+    lucide.createIcons();
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────
+  function addTodo() {
+    const input = document.getElementById('todo-input');
+    const text  = input.value.trim();
+    if (!text) { input.focus(); return; }
+    todos.unshift({ id: genId(), text, done: false });
+    save();
+    render();
+    input.value = '';
+    input.focus();
+  }
+
+  function toggle(id) {
+    const todo = todos.find(t => t.id === id);
+    if (todo) { todo.done = !todo.done; save(); render(); }
+  }
+
+  function remove(id) {
+    todos = todos.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  function clearDone() {
+    todos = todos.filter(t => !t.done);
+    save();
+    render();
+  }
+
+  // ── Theme ──────────────────────────────────────────────────────────
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.getElementById('theme-toggle').innerHTML =
+      `<i data-lucide="${theme === 'dark' ? 'sun' : 'moon'}"></i>`;
+    lucide.createIcons();
+    localStorage.setItem('theme', theme);
+  }
+
+  // ── Event listeners ────────────────────────────────────────────────
+  document.getElementById('btn-add').addEventListener('click', addTodo);
+
+  document.getElementById('todo-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTodo();
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', clearDone);
+
+  document.getElementById('theme-toggle').addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+
+  // Event delegation — ผูกไว้ที่ <ul> ซึ่งไม่ถูก re-render ทำให้ทุก item ทำงานได้เสมอ
+  const listEl = document.getElementById('todo-list');
+  listEl.addEventListener('click', e => {
+    const btn = e.target.closest('.btn-delete');
+    if (btn) remove(btn.dataset.id);
+  });
+  listEl.addEventListener('change', e => {
+    const chk = e.target.closest('input[type="checkbox"]');
+    if (chk) toggle(chk.closest('.todo-item').dataset.id);
+  });
+
+  // ── Init ───────────────────────────────────────────────────────────
+  applyTheme(localStorage.getItem('theme') || 'light');
+  render();
+</script>
+</body>
+</html>
